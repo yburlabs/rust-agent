@@ -1,0 +1,88 @@
+# Architecture rules, checked by cargo-strata (`mise run check:rust:arch`).
+# Reference: https://github.com/uw-syfi/cargo-strata#config-reference
+# The rules in words: .claude/rules/architecture.md. Change both together.
+# Rules match crates by name and directory, so a new module needs no edit here.
+
+# Every crate must belong to a layer and to a group.
+require_layer = true
+require_group = true
+# A glob that matches no crate is not an error: the workspace has no crate
+# for some layers yet. Set it to false when every layer and an app exist.
+allow_unknown_names = true
+
+# ---------------------------------------------------------------- layers
+# The layer matrix. A crate in crates/<module>/<layer> is named
+# <module>-<layer>. `may_depend_on` is the exact list of allowed layers.
+# `external_allow` lists the only crates.io crates a pure layer can use.
+
+[[layer]]
+name = "contract"
+crates = ["*-contract"]
+dir = "crates/*/contract"
+may_depend_on = ["contract"]
+external_allow = ["thiserror"]
+
+[[layer]]
+name = "domain"
+crates = ["*-domain"]
+dir = "crates/*/domain"
+may_depend_on = []
+external_allow = ["thiserror"]
+
+[[layer]]
+name = "application"
+crates = ["*-application"]
+dir = "crates/*/application"
+may_depend_on = ["domain", "contract"]
+external_allow = ["thiserror"]
+
+# All I/O lives here, so any external crate is allowed.
+[[layer]]
+name = "adapters"
+crates = ["*-adapters"]
+dir = "crates/*/adapters"
+may_depend_on = ["application", "domain", "contract", "integration"]
+
+[[layer]]
+name = "integration"
+crates = ["*-integration"]
+dir = "crates/*/integration"
+may_depend_on = []
+external_allow = ["serde", "thiserror"]
+
+# Composition roots: every crate in apps/. No layer lists "app", so no
+# crate can depend on an app.
+[[layer]]
+name = "app"
+dir = "apps"
+may_depend_on = ["contract", "application", "adapters", "integration"]
+
+# ---------------------------------------------------------------- groups
+# The module boundary. `{module}` captures the module directory, and an
+# edge inside the `module` group is allowed only when the captures agree.
+# So a crate can use the layers of its own module, and only the contract
+# of another module.
+
+[[group]]
+name = "module"
+dir = "crates/{module}"
+exclude = ["*-contract"]
+may_depend_on = ["module", "contract"]
+
+[[group]]
+name = "contract"
+crates = ["*-contract"]
+may_depend_on = ["contract"]
+
+[[group]]
+name = "app"
+dir = "apps"
+may_depend_on = ["module", "contract"]
+
+# ---------------------------------------------------------------- surfaces
+# Other crates can name only the root of a contract crate. Re-export the
+# contract items at the root; inner modules stay private.
+
+[[crate]]
+name = "*-contract"
+public_modules = []

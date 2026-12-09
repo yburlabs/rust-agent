@@ -9,8 +9,8 @@ follows the `toolchain` skill.
 
 The product is a Cargo workspace of business modules. Each module is a set
 of layer crates with a public contract. The rules are in
-`.claude/rules/architecture.md`. A new module follows the `new-module`
-skill.
+`.claude/rules/architecture.md`, and `cargo-strata` checks them from
+`strata.toml`.
 
 ## Done means checked
 

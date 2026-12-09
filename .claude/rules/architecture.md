@@ -1,7 +1,8 @@
 # Module architecture
 
-`cargo xtask arch` enforces these rules (`xtask/src/arch.rs`). If you change a
-rule, change the code and this file together.
+`cargo-strata` enforces these rules from `strata.toml`
+(`mise run check:rust:arch`). If you change a rule, change `strata.toml` and
+this file together.
 
 ## Modules
 
@@ -9,7 +10,7 @@ rule, change the code and this file together.
   lowercase kebab-case, such as `order-book`.
 - A module is a set of layer crates at `crates/<module>/<layer>`.
 - Name each layer package `<module>-<layer>`, such as `order-book-domain`.
-- To add a module, follow the `new-module` skill.
+- Write each crate by hand. The project has no scaffold.
 
 Each layer is its own crate. A crate can use only the crates in its
 `Cargo.toml`, so the compiler stops a wrong import.
@@ -24,9 +25,9 @@ Each layer is its own crate. A crate can use only the crates in its
 | `adapters` | Port implementations and inbound entry points, with all I/O | Its own `application`, `domain`, `contract` and `integration`, and the `contract` of other modules |
 | `integration` | The external contract: versioned wire types for outside systems | None |
 
-- Every module has `contract`, `domain` and `application`.
-- If a module has no I/O or no outside systems, delete its `adapters` or
-  `integration` crate.
+- Give every module a `contract`, a `domain` and an `application` crate.
+- If a module has I/O, add an `adapters` crate.
+- If an outside system uses the module, add an `integration` crate.
 - A port is a trait in `application` for one outside resource, such as
   storage or a clock. An adapter implements it.
 
@@ -37,11 +38,13 @@ Each layer is its own crate. A crate can use only the crates in its
 - An app builds the adapters, gives them to the use cases and runs the
   binary.
 - An app can use every layer except `domain`.
-- No crate can depend on an app or on `xtask`.
+- No crate can depend on an app.
 
 ## Contracts
 
 - Other modules see only the `contract` crate. Keep it small.
+- Put the contract items at the crate root. Other crates cannot name an
+  inner module of a contract crate.
 - Do not expose domain types in a contract. Map them in `application`.
 - Make each item that is not part of a contract private or `pub(crate)`.
 - A module calls another module only through a trait in that module's
@@ -69,8 +72,18 @@ Each layer is its own crate. A crate can use only the crates in its
      `Cargo.toml`.
   2. Add `name = { workspace = true }` to the crate.
 - `contract`, `domain`, `application` and `integration` can use only the
-  external crates in `[workspace.metadata.architecture.allowed-external]`.
+  external crates in their `external_allow` list in `strata.toml`.
   Dev-dependencies are free.
-- If a pure layer needs a new external crate, add it to that allowlist.
-  The allowlist is part of the harness.
-- Each crate sets `[lints]` to `workspace = true` and nothing more.
+- If a pure layer needs a new external crate, add it to that list. The list
+  is part of the harness.
+- Set `[lints]` in each crate to `workspace = true` and nothing more.
+
+## First crates
+
+Cargo rejects a `members` glob that matches no crate.
+
+- With the first module, add `"crates/*/*"` to `members` in the root
+  `Cargo.toml`.
+- With the first app, add `"apps/*"` to `members`.
+- When every layer and an app have a crate, set `allow_unknown_names` in
+  `strata.toml` to `false`.

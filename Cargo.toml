@@ -1,11 +1,11 @@
-# Workspace layout and the layer rules: .claude/rules/architecture.md.
-# `cargo xtask arch` enforces them. A virtual manifest: the root holds no code.
+# Workspace layout: .claude/rules/architecture.md. Layer rules: strata.toml.
+# A virtual manifest: the root holds no code.
 
 [workspace]
 resolver = "3"
 # Each glob must match a crate, so add "crates/*/*" with the first module
 # and "apps/*" with the first app. After that, new crates need no edit here.
-members = ["xtask"]
+members = []
 
 [workspace.package]
 version = "0.1.0"
@@ -13,10 +13,9 @@ edition = "2024"
 rust-version = "1.100"
 publish = false
 
-# Every member takes its dependency versions from here (`workspace = true`).
+# Every member takes its external dependency versions from here
+# (`workspace = true`). Workspace crates come by `path`.
 [workspace.dependencies]
-cargo_metadata = "0.23.1"
-toml = "1.2.3"
 
 # Every member sets `lints.workspace = true`. Checks fail on any warning.
 # Clippy: the `all` and `pedantic` groups, and single restriction lints.
@@ -45,14 +44,6 @@ rust_2018_idioms = { level = "warn", priority = -1 }
 unreachable_pub = "warn"
 unsafe_code = "forbid"
 unused_qualifications = "warn"
-
-# External crates that each pure layer can use, in normal and build
-# dependencies. Dev-dependencies are free. Adapters and apps are free.
-[workspace.metadata.architecture.allowed-external]
-contract = ["thiserror"]
-domain = ["thiserror"]
-application = ["thiserror"]
-integration = ["serde", "thiserror"]
 
 [profile.dev]
 # Line tables keep backtraces readable and make debug builds faster.
