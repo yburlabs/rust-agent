@@ -1,12 +1,7 @@
 version: 2
+# With the first Cargo.toml, add a cargo entry with the same schedule and cooldown.
 updates:
   - package-ecosystem: github-actions
-    directory: /
-    schedule:
-      interval: weekly
-    cooldown:
-      default-days: 7
-  - package-ecosystem: cargo
     directory: /
     schedule:
       interval: weekly

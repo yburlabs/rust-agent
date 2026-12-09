@@ -32,11 +32,5 @@ jobs:
             ~/.rustup
             ~/.cargo
           key: mise-${{ runner.os }}-${{ hashFiles('mise.toml', 'bin/mise') }}
-      # Build output. An older cache still saves most of the build.
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: target
-          key: target-${{ runner.os }}-${{ hashFiles('mise.toml', 'Cargo.lock', '**/Cargo.toml') }}
-          restore-keys: target-${{ runner.os }}-
       - run: ./bin/mise install
       - run: ./bin/mise run check

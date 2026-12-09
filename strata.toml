@@ -1,4 +1,4 @@
-# Architecture rules, checked by cargo-strata (`mise run check:rust:arch`).
+# Architecture rules, checked by cargo-strata (`mise run check:arch`).
 # Reference: https://github.com/uw-syfi/cargo-strata#config-reference
 # The rules in words: .claude/rules/architecture.md. Change both together.
 # Rules match crates by name and directory, so a new module needs no edit here.

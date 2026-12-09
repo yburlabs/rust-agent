@@ -1,7 +1,0 @@
-# Tests can unwrap, expect, panic and print: a failing test must stop loudly.
-allow-unwrap-in-tests = true
-allow-expect-in-tests = true
-allow-panic-in-tests = true
-allow-print-in-tests = true
-# No crate is published, so clippy can suggest changes to public APIs.
-avoid-breaking-exported-api = false

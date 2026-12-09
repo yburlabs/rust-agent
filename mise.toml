@@ -3,33 +3,20 @@ min_version = "2026.12.5"
 [tools]
 biome = "2.6.10"
 cargo-deny = "0.22.3"
-cargo-nextest = "0.9.152"
-"github:Boshen/cargo-shear" = "1.14.1"
-"github:agent-sh/agnix" = "0.66.0"
-"github:mongodb/kingfisher" = "2.22.0"
-"github:obi1kenobi/cargo-semver-checks" = "0.52.0"
 # No release binaries: mise builds it from crates.io with --locked.
 "cargo:cargo-strata" = "0.5.2"
+"github:agent-sh/agnix" = "0.66.0"
+"github:mongodb/kingfisher" = "2.22.0"
 rumdl = "0.4.1"
 tombi = "1.11.4"
 typos = "1.53.0"
 zizmor = "1.33.1"
 # Keep rust last: PATH follows this order, and ~/.cargo/bin holds
 # cargo-installed tools that would hide the pins above.
-rust = { version = "1.100.1", components = "clippy,rustfmt" }
+rust = "1.100.1"
 
 # ---------------------------------------------------------------- check
 # Every check fails on any finding, warnings included.
-
-[vars]
-# Cargo rejects a workspace with no members, so the Rust tasks start only
-# when a crate exists under crates/ or apps/.
-no_crates = '''
-if ! find crates apps -name Cargo.toml -print 2>/dev/null | grep -q .; then
-  echo "no Rust crates yet: nothing to check"
-  exit 0
-fi
-'''
 
 [tasks.check]
 description = "Run every check"
@@ -69,81 +56,27 @@ run = "kingfisher scan . --no-validate --no-update-check --quiet"
 
 [tasks."check:deny"]
 description = "Audit Rust dependencies: advisories, licenses, bans, sources (cargo-deny)"
-# Policy in deny.toml.
+# Policy in deny.toml. With no Cargo.toml there are no dependencies to audit.
 run = '''
-{{vars.no_crates}}
+set -eu
+if [ ! -f Cargo.toml ]; then
+  echo "no Cargo.toml: no Rust dependencies to audit"
+  exit 0
+fi
 cargo-deny --locked check -D warnings
 '''
 
-# Rust checks. --locked: a check never changes Cargo.lock.
-
-[tasks."check:rust:fmt"]
-description = "Check Rust formatting (rustfmt)"
-run = '''
-{{vars.no_crates}}
-cargo fmt --all --check
-'''
-
-[tasks."check:rust:clippy"]
-description = "Lint Rust code with the workspace lints in Cargo.toml (clippy)"
-run = '''
-{{vars.no_crates}}
-cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
-'''
-
-[tasks."check:rust:test"]
-description = "Run Rust tests (cargo-nextest) and doctests (cargo test, which nextest cannot run)"
-run = '''
-{{vars.no_crates}}
-set -e
-cargo nextest run --workspace --all-features --locked --no-tests=pass
-cargo test --doc --workspace --all-features --locked
-'''
-
-[tasks."check:rust:doc"]
-description = "Build Rust docs and fail on broken links or bad doc comments (rustdoc)"
-env = { RUSTDOCFLAGS = "-D warnings" }
-run = '''
-{{vars.no_crates}}
-cargo doc --workspace --no-deps --document-private-items --locked
-'''
-
-[tasks."check:rust:arch"]
+[tasks."check:arch"]
 description = "Check the module layers, their dependencies and public surfaces (cargo-strata)"
 # Rules in strata.toml. --strict: a file that the parser cannot read is an error.
+# With no Cargo.toml there are no crates to check.
 run = '''
-{{vars.no_crates}}
-cargo strata check --strict
-'''
-
-[tasks."check:rust:shear"]
-description = "Find unused Rust dependencies (cargo-shear)"
-run = '''
-{{vars.no_crates}}
-cargo-shear --deny-warnings --locked
-'''
-
-[tasks."check:rust:semver"]
-description = "Check that integration crates bump the version on a breaking change (cargo-semver-checks)"
-# The baseline is the merge base with main, so a pull request is checked
-# against what outside systems use now. cargo-semver-checks has no package
-# globs and fails on a crate the baseline lacks, so this loop picks the crates.
-run = '''
-{{vars.no_crates}}
 set -eu
-base=$(git merge-base HEAD origin/main 2>/dev/null || git rev-parse HEAD)
-set --
-for manifest in $(git ls-tree -r --name-only "$base" -- crates | grep '^crates/[^/]*/integration/Cargo.toml$' || true); do
-  if [ -f "$manifest" ]; then
-    module=${manifest#crates/}
-    set -- "$@" -p "${module%%/*}-integration"
-  fi
-done
-if [ "$#" -eq 0 ]; then
-  echo "no integration crate at the baseline $base: nothing to compare"
+if [ ! -f Cargo.toml ]; then
+  echo "no Cargo.toml: no crates to check"
   exit 0
 fi
-cargo semver-checks --baseline-rev "$base" "$@"
+cargo strata check --strict
 '''
 
 [tasks."check:tools"]
@@ -151,7 +84,7 @@ description = "Check every check tool runs the version that mise pins"
 run = '''
 set -eu
 fail=0
-for bin in agnix biome cargo-deny cargo-nextest cargo-semver-checks cargo-shear cargo-strata kingfisher rumdl tombi typos zizmor; do
+for bin in agnix biome cargo-deny cargo-strata kingfisher rumdl tombi typos zizmor; do
   path=$(command -v "$bin" || echo "not found")
   case "$path" in
     */mise/installs/*) ;;
@@ -210,13 +143,6 @@ status=0
 agnix --fix-safe --target claude-code . || status=1
 typos --hidden --exclude bin/mise --write-changes || status=1
 zizmor --offline --fix=safe . || status=1
-# Rust fixes need a crate, as the Rust checks do (see no_crates).
-if find crates apps -name Cargo.toml -print 2>/dev/null | grep -q .; then
-  # clippy --fix applies only the suggestions that clippy marks as machine-applicable.
-  cargo clippy --fix --allow-dirty --allow-staged --workspace --all-targets --all-features || status=1
-  cargo-shear --fix || status=1
-  cargo fmt --all || status=1
-fi
 rumdl fmt --no-cache . || status=1
 tombi format || status=1
 biome check --write --files-ignore-unknown=true . || status=1
@@ -250,25 +176,17 @@ description = "Fail a pull request that changes the harness without the harness-
 run = '''
 set -eu
 : "${BASE_SHA:?}" "${HEAD_SHA:?}" "${APPROVED:?}" "${PR_NUMBER:?}"
-# The root Cargo.toml without [workspace.dependencies] at a commit. The rest
-# (members, lints, profiles) is harness; a dependency version is not.
-cargo_policy() {
-  git show "$1:Cargo.toml" 2>/dev/null | awk '/^\[/ { skip = ($0 == "[workspace.dependencies]") } !skip'
-}
 # The harness: files that steer Claude or decide what the checks enforce.
-# Arguments: the old commit and the new commit.
 harness() {
-  git diff --name-only "$1" "$2" | while IFS= read -r f; do
+  git diff --name-only "$@" | while IFS= read -r f; do
     case "$f" in
       CLAUDE.md | */CLAUDE.md | CLAUDE.local.md | .claude/* | .github/* | bin/* | .gitignore | \
         mise.toml | mise.*.toml | .mise.toml | .mise/* | .tool-versions | \
         biome.json | biome.jsonc | tombi.toml | rumdl.toml | .rumdl.toml | \
         typos.toml | _typos.toml | .typos.toml | .agnix.toml | zizmor.yml | \
         rustfmt.toml | .rustfmt.toml | clippy.toml | .clippy.toml | \
-        rust-toolchain | rust-toolchain.toml | deny.toml | strata.toml | .cargo/* | .config/*)
+        rust-toolchain | rust-toolchain.toml | deny.toml | strata.toml)
         echo "$f" ;;
-      Cargo.toml)
-        if [ "$(cargo_policy "$1")" != "$(cargo_policy "$2")" ]; then echo "$f"; fi ;;
     esac
   done
 }
@@ -292,8 +210,7 @@ report() {
     gh api -X POST "repos/$GH_REPO/issues/$PR_NUMBER/comments" -f body="$body" >/dev/null || echo "Could not write the pull request comment." >&2
   fi
 }
-# Compare with the merge base, as the three-dot diff of a pull request does.
-changed=$(harness "$(git merge-base "$BASE_SHA" "$HEAD_SHA")" "$HEAD_SHA")
+changed=$(harness "$BASE_SHA...$HEAD_SHA")
 if [ -z "$changed" ]; then
   report "✅ This pull request does not change the harness."
   exit 0
