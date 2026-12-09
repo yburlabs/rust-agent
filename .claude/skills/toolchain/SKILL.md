@@ -1,6 +1,6 @@
 ---
 name: toolchain
-description: Install, update or change this project's toolchain with mise. Use when asked to set up or install the project, update or upgrade mise, add, upgrade or remove a tool (rust, rumdl, agnix, tombi, typos, biome), or when check:mise fails.
+description: Install, update or change this project's toolchain with mise. Use when asked to set up or install the project, update or upgrade mise, add, upgrade or remove a tool (rust, rumdl, agnix, tombi, typos, biome, zizmor, kingfisher, cargo-deny), or when check:mise fails.
 ---
 
 # Toolchain
