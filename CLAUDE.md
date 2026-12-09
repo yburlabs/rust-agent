@@ -5,6 +5,16 @@
 Run `./bin/mise install`. Toolchain work (install, update mise, add a tool)
 follows the `toolchain` skill.
 
+## Apps and the template
+
+`rust-bootstrap` is the template for app repos. Each app is its own repo,
+made and updated with Copier.
+
+- In `rust-bootstrap` (no `.copier-answers.yml`), create a new app repo
+  only with the `app-repo` skill.
+- In an app repo (it has `.copier-answers.yml`), update the harness with
+  the `app-repo` skill before you start each task.
+
 ## Architecture
 
 The product is a Cargo workspace of business modules. Each module has a
