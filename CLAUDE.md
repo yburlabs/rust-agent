@@ -19,6 +19,8 @@ follows the `toolchain` skill.
 ## Pull requests
 
 - Make every change on a branch, and open a pull request to `main`.
+- Fill in every section of `.github/pull_request_template.md` in the pull
+  request body.
 - Never merge a pull request. The user merges.
 - The harness is the set of files that `mise run ci:harness` lists: rules,
   skills, checks, tool configs and CI. If a pull request changes the

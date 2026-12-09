@@ -14,3 +14,4 @@
   it.
 - Do not add hooks: no Claude Code hooks and no git hooks.
 - Do not add a README. `CLAUDE.md` and `.claude/` hold all the docs.
+- Do not add `AGENTS.md`. Claude is the only agent in this project.
