@@ -6,6 +6,9 @@
 # Every crate must belong to a layer and to a group.
 require_layer = true
 require_group = true
+# Check dev-dependencies too. Only the module boundary (groups) applies to
+# them, so a test can use any layer of its own module, but no other module.
+check_dev = true
 # A glob that matches no crate is not an error: the workspace has no crate
 # for some layers yet. Set it to false when every layer and an app exist.
 allow_unknown_names = true
