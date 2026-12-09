@@ -1,21 +1,19 @@
 # Architecture rules, checked by cargo-strata (`mise run check:arch`).
-# Reference: https://github.com/uw-syfi/cargo-strata#config-reference
 # The rules in words: .claude/rules/architecture.md. Change both together.
-# Rules match crates by name and directory, so a new module needs no edit here.
 
 # Every crate must belong to a layer and to a group.
 require_layer = true
 require_group = true
-# Check dev-dependencies too. Only the module boundary (groups) applies to
-# them, so a test can use any layer of its own module, but no other module.
+# Dev-dependencies follow the layer and module rules too, so a test cannot
+# make a dependency cycle through a higher layer.
 check_dev = true
+layer_dev = true
 # A glob that matches no crate is not an error: the workspace has no crate
 # for some layers yet. Set it to false when every layer and an app exist.
 allow_unknown_names = true
 
 # ---------------------------------------------------------------- layers
-# The layer matrix. A crate in crates/<module>/<layer> is named
-# <module>-<layer>. `may_depend_on` is the exact list of allowed layers.
+# `may_depend_on` is the exact list of allowed layers.
 # `external_allow` lists the only crates.io crates a pure layer can use.
 
 [[layer]]
@@ -53,18 +51,15 @@ dir = "crates/*/integration"
 may_depend_on = []
 external_allow = ["serde", "thiserror"]
 
-# Composition roots: every crate in apps/. No layer lists "app", so no
-# crate can depend on an app.
+# Composition roots. No layer lists "app", so no crate can depend on an app.
 [[layer]]
 name = "app"
 dir = "apps"
 may_depend_on = ["contract", "application", "adapters", "integration"]
 
 # ---------------------------------------------------------------- groups
-# The module boundary. `{module}` captures the module directory, and an
-# edge inside the `module` group is allowed only when the captures agree.
-# So a crate can use the layers of its own module, and only the contract
-# of another module.
+# The module boundary: `{module}` allows an edge only inside one module,
+# so another module is reachable only through its contract.
 
 [[group]]
 name = "module"
@@ -82,10 +77,52 @@ name = "app"
 dir = "apps"
 may_depend_on = ["module", "contract"]
 
-# ---------------------------------------------------------------- surfaces
-# Other crates can name only the root of a contract crate. Re-export the
-# contract items at the root; inner modules stay private.
+# ---------------------------------------------------------------- pure layers
+# The pure layers have no I/O: no unsafe code (so no FFI) and no std I/O.
 
 [[crate]]
 name = "*-contract"
-public_modules = []
+unsafe = "forbid"
+
+[[crate]]
+name = "*-domain"
+unsafe = "forbid"
+
+[[crate]]
+name = "*-application"
+unsafe = "forbid"
+
+[[crate]]
+name = "*-integration"
+unsafe = "forbid"
+
+# A lexical scan: it sees `std::fs::read`, not `use std::{fs}`.
+[[forbid]]
+name = "pure-io"
+crates = ["*-contract", "*-domain", "*-application", "*-integration"]
+dirs = ["src", "tests"]
+patterns = [
+  "std::fs",
+  "std::io",
+  "std::net",
+  "std::process",
+  "std::env",
+  "std::thread",
+  "SystemTime::now",
+  "Instant::now",
+]
+
+# No build script, so build-dependencies cannot bring in I/O crates.
+[[forbid]]
+name = "pure-build-script"
+crates = ["*-contract", "*-domain", "*-application", "*-integration"]
+dirs = ["."]
+patterns = ["fn main"]
+
+# ---------------------------------------------------------------- contracts
+# Inner modules of a contract stay private, so the compiler stops any path
+# to them. Re-export the contract items at the root.
+[[forbid]]
+name = "contract-inner-module"
+crates = ["*-contract"]
+patterns = ["pub mod"]

@@ -41,9 +41,11 @@ Each layer is its own crate. A crate can use only the crates in its
 ## Contracts
 
 - Other modules see only the `contract` crate. Keep it small.
-- Put the contract items at the crate root. Other crates cannot name an
-  inner module of a contract crate.
+- Keep the inner modules of a contract crate private (`mod`, not
+  `pub mod`). Re-export the contract items at the crate root with `pub use`.
 - Do not expose domain types in a contract. Map them in `application`.
+- Write each mapping between layers as a function. The orphan rule rejects
+  a `From` impl between two types from other crates.
 - A module calls another module only through a trait in that module's
   contract. The app gives it the implementation.
 - Keep wire types in `integration` free of business rules. Map them to the
@@ -56,6 +58,28 @@ Each layer is its own crate. A crate can use only the crates in its
 - If a pure layer needs a new external crate, add it to that list. The list
   is part of the harness.
 - `adapters` and apps can use any external crate.
+
+## Pure layers
+
+`contract`, `domain`, `application` and `integration` are the pure layers.
+They have no I/O.
+
+- Start each `src/lib.rs` with `#![forbid(unsafe_code)]`.
+- Do not use `std::fs`, `std::io`, `std::net`, `std::process`, `std::env`,
+  `std::thread`, `SystemTime::now` or `Instant::now`.
+- Do not add a `build.rs`.
+- Dev-dependencies follow the layer table too. Test a use case with a real
+  adapter in `adapters` or in an app.
+
+## Rules that no tool checks
+
+When you add a crate, check these rules yourself:
+
+- The package name is `<module>-<layer>` for its folder
+  `crates/<module>/<layer>`.
+- Every module has a `contract`, a `domain` and an `application` crate.
+- The I/O rule sees only full paths: it finds `std::fs::read`, but not
+  `use std::{fs}`.
 
 ## First crates
 
