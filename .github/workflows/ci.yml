@@ -18,6 +18,9 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    env:
+      # A CI run builds once, so incremental data only costs time and cache.
+      CARGO_INCREMENTAL: "0"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -33,4 +36,9 @@ jobs:
             ~/.cargo
           key: mise-${{ runner.os }}-${{ hashFiles('mise.toml', 'bin/mise') }}
       - run: ./bin/mise install
+      # Caches the built dependencies in target/, keyed by Cargo.lock. The
+      # step above already caches ~/.cargo/bin.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          cache-bin: "false"
       - run: ./bin/mise run check
