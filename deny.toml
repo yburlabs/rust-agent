@@ -23,6 +23,10 @@ confidence-threshold = 0.93
 # The list states the policy, so a license that no crate uses yet is fine.
 unused-allowed-license = "allow"
 
+[licenses.private]
+# Workspace crates set publish = false, so they need no license.
+ignore = true
+
 [bans]
 multiple-versions = "warn"
 # A `*` version lets any release in, so pin every dependency.
