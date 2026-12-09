@@ -3,6 +3,7 @@ min_version = "2026.12.5"
 [tools]
 biome = "2.6.10"
 "github:agent-sh/agnix" = "0.66.0"
+"github:mongodb/kingfisher" = "2.22.0"
 rumdl = "0.4.1"
 tombi = "1.11.4"
 typos = "1.53.0"
@@ -45,12 +46,17 @@ run = "typos --hidden --exclude bin/mise"
 description = "Audit GitHub Actions workflows for security problems (zizmor)"
 run = "zizmor --offline ."
 
+[tasks."check:secrets"]
+description = "Scan files and all git history for secrets (kingfisher)"
+# --no-validate: never send a found secret to its provider's API to test it.
+run = "kingfisher scan . --no-validate --no-update-check --quiet"
+
 [tasks."check:tools"]
 description = "Check every check tool runs the version that mise pins"
 run = '''
 set -eu
 fail=0
-for bin in agnix biome rumdl tombi typos zizmor; do
+for bin in agnix biome kingfisher rumdl tombi typos zizmor; do
   path=$(command -v "$bin" || echo "not found")
   case "$path" in
     */mise/installs/*) ;;
