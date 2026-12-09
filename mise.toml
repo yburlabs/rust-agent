@@ -1,0 +1,115 @@
+min_version = "2026.12.5"
+
+[tools]
+biome = "2.6.10"
+"github:agent-sh/agnix" = "0.66.0"
+rumdl = "0.4.1"
+rust = "1.100.1"
+tombi = "1.11.4"
+typos = "1.53.0"
+
+# ---------------------------------------------------------------- check
+# Every check fails on any finding, warnings included.
+
+[tasks.check]
+description = "Run every check"
+depends = ["check:md", "check:agents", "check:toml", "check:json", "check:typos", "check:mise"]
+
+[tasks."check:md"]
+description = "Lint and format-check Markdown (rumdl)"
+run = "rumdl check --no-cache --deny-config-warnings ."
+
+[tasks."check:agents"]
+description = "Validate CLAUDE.md and .claude/ (agnix)"
+run = "agnix --strict --ignore-inline-suppressions --target claude-code ."
+
+[tasks."check:toml"]
+description = "Lint and format-check TOML (tombi)"
+run = ["tombi lint --error-on-warnings", "tombi format --check --error-on-warnings"]
+
+[tasks."check:json"]
+description = "Lint and format-check JSON (biome)"
+run = "biome check --error-on-warnings --files-ignore-unknown=true ."
+
+[tasks."check:typos"]
+description = "Check spelling (typos)"
+run = "typos --hidden --exclude bin/mise"
+
+[tasks."check:mise"]
+description = "Check bin/mise is unedited and min_version matches its pin"
+run = '''
+set -eu
+pin=$(sed -n 's/.*mise_version="${MISE_VERSION:-\([^}]*\)}".*/\1/p' bin/mise)
+min=$(sed -n 's/^min_version = "\(.*\)"$/\1/p' mise.toml)
+if [ -z "$pin" ]; then
+  echo "cannot read the pinned version from bin/mise → run: mise run mise:update" >&2
+  exit 1
+fi
+fail=0
+if [ "$min" != "$pin" ]; then
+  echo "min_version ($min) != bin/mise pin ($pin) → run: mise run mise:update" >&2
+  fail=1
+fi
+# macOS mktemp ignores TMPDIR without a template; the Claude sandbox allows writes only in TMPDIR.
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/mise-check.XXXXXX")
+# Unset the overrides so bin/mise runs the pinned mise, not another version.
+env -u MISE_VERSION -u MISE_INSTALL_PATH ./bin/mise generate install-script --version "$pin" --write "$tmp/mise" >/dev/null
+if ! cmp -s "$tmp/mise" bin/mise; then
+  echo "bin/mise differs from the generated launcher for $pin (hand edit?) → run: mise run mise:update" >&2
+  fail=1
+fi
+rm -rf "$tmp"
+exit "$fail"
+'''
+
+# ---------------------------------------------------------------- fix
+# Safe fixes only. agnix and typos edit any file type, so they run first and
+# alone; the formatters run last, in parallel, on file types that do not overlap.
+
+[tasks.fix]
+description = "Apply every safe automatic fix"
+depends = ["fix:md", "fix:toml", "fix:json"]
+
+[tasks."fix:agents"]
+description = "Apply safe fixes to CLAUDE.md and .claude/ (agnix)"
+run = "agnix --fix-safe --target claude-code ."
+
+[tasks."fix:typos"]
+description = "Fix unambiguous typos (typos)"
+depends = ["fix:agents"]
+run = "typos --hidden --exclude bin/mise --write-changes"
+
+[tasks."fix:md"]
+description = "Format Markdown and apply safe fixes (rumdl)"
+depends = ["fix:typos"]
+run = "rumdl fmt --no-cache ."
+
+[tasks."fix:toml"]
+description = "Format TOML (tombi)"
+depends = ["fix:typos"]
+run = "tombi format"
+
+[tasks."fix:json"]
+description = "Format JSON and apply safe fixes (biome)"
+depends = ["fix:typos"]
+run = "biome check --write --files-ignore-unknown=true ."
+
+# ---------------------------------------------------------------- mise
+
+[tasks."mise:update"]
+description = "Update global mise, re-pin bin/mise and min_version to it"
+run = '''
+set -eu
+if ! command -v mise >/dev/null 2>&1; then
+  echo "mise:update needs a global mise install (see mise.jdx.dev)" >&2
+  exit 1
+fi
+# A package-manager install (Homebrew, apt) refuses self-update; pin the version it has.
+if ! mise self-update --yes; then
+  echo "self-update failed; update mise with your package manager to get a newer pin" >&2
+fi
+mise generate install-script --write
+pin=$(sed -n 's/.*mise_version="${MISE_VERSION:-\([^}]*\)}".*/\1/p' bin/mise)
+mise config set --file mise.toml min_version "$pin"
+echo "pinned mise $pin; commit bin/mise and mise.toml"
+'''

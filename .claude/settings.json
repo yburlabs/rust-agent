@@ -1,0 +1,57 @@
+{
+	"permissions": {
+		"deny": [
+			"Edit(bin/mise)",
+			"Bash(./bin/mise self-update:*)",
+			"Bash(bin/mise self-update:*)"
+		],
+		"ask": [
+			"Edit(.claude/**)",
+			"Edit(CLAUDE.md)",
+			"Edit(mise.toml)",
+			"Edit(mise.local.toml)",
+			"Edit(.mise.toml)",
+			"Edit(.mise/**)",
+			"Edit(.tool-versions)",
+			"Edit(.rumdl.toml)",
+			"Edit(rumdl.toml)",
+			"Edit(tombi.toml)",
+			"Edit(biome.json)",
+			"Edit(biome.jsonc)",
+			"Edit(_typos.toml)",
+			"Edit(typos.toml)",
+			"Edit(.typos.toml)",
+			"Edit(.agnix.toml)"
+		]
+	},
+	"sandbox": {
+		"enabled": true,
+		"allowUnsandboxedCommands": false,
+		"filesystem": {
+			"allowWrite": [
+				"~/Library/Caches/mise",
+				"~/.local/share/mise",
+				"~/.local/state/mise"
+			],
+			"denyWrite": [
+				"./.claude",
+				"./CLAUDE.md",
+				"./bin",
+				"./mise.toml",
+				"./mise.local.toml",
+				"./.mise.toml",
+				"./.mise",
+				"./.tool-versions",
+				"./.rumdl.toml",
+				"./rumdl.toml",
+				"./tombi.toml",
+				"./biome.json",
+				"./biome.jsonc",
+				"./_typos.toml",
+				"./typos.toml",
+				"./.typos.toml",
+				"./.agnix.toml"
+			]
+		}
+	}
+}
