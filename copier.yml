@@ -3,3 +3,16 @@
 # Rules: .claude/skills/app-repo/SKILL.md.
 
 _min_copier_version: "9.19.1"
+
+# This list replaces the Copier defaults, so it repeats them.
+# README.md explains rust-bootstrap to people, so app repos do not get it.
+_exclude:
+  - copier.yaml
+  - copier.yml
+  - "~*"
+  - "*.py[co]"
+  - __pycache__
+  - .git
+  - .DS_Store
+  - .svn
+  - README.md
