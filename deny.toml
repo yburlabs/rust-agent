@@ -34,9 +34,8 @@ multiple-versions = "deny"
 # dependency between unpublished workspace crates needs no version.
 wildcards = "deny"
 allow-wildcard-paths = true
-# The module boundary: a crate can depend on a module crate only if it is
-# in `wrappers`. Add the entries with each module, as
-# .claude/rules/architecture.md says.
+# An external crate that does I/O, such as tokio, gets an entry here. Its
+# `wrappers` are the adapters crates and apps that may use it.
 deny = []
 
 [sources]

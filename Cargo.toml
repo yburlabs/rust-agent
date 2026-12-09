@@ -3,8 +3,8 @@
 
 [workspace]
 resolver = "3"
-# Cargo rejects a glob that matches no crate: add "crates/*" with the first
-# module crate.
+# Cargo rejects a glob that matches no crate: add the glob crates/*/* with
+# the first module. new:module looks for it here.
 members = ["apps/*"]
 
 [workspace.package]
@@ -20,8 +20,11 @@ publish = false
 # of full debug info. Dependencies get none, so they build and link faster.
 
 [workspace.lints.cargo]
+missing_lints_inheritance = "deny"
+non_kebab_case_packages = "deny"
 unused_dependencies = "deny"
 unused_workspace_dependencies = "deny"
+unused_workspace_package_fields = "deny"
 
 [workspace.lints.clippy]
 all = { level = "deny", priority = -1 }

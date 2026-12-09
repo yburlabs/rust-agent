@@ -11,6 +11,8 @@ The product is a Cargo workspace of business modules. Each module has a
 public contract crate. Before you add or change a crate, read
 `.claude/rules/architecture.md`.
 
+Create a module only with the `new-module` skill, never by hand.
+
 ## Done means checked
 
 - Work is done only when `mise run check` passes.

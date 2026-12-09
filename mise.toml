@@ -2,10 +2,13 @@ min_version = "2026.12.5"
 
 [tools]
 biome = "2.6.10"
+# No release binaries: mise builds it from crates.io with --locked.
+"cargo:cargo-strata" = "0.5.2"
 cargo-deny = "0.22.3"
 cargo-nextest = "0.9.152"
 "github:Boshen/cargo-shear" = "1.14.1"
 "github:agent-sh/agnix" = "0.66.0"
+"github:cargo-generate/cargo-generate" = "0.26.1"
 "github:mongodb/kingfisher" = "2.22.0"
 "github:taiki-e/cargo-llvm-cov" = "0.9.4"
 rumdl = "0.4.1"
@@ -58,7 +61,7 @@ description = "Scan files and all git history for secrets (kingfisher)"
 run = "kingfisher scan . --no-validate --no-update-check --quiet"
 
 [tasks."check:deny"]
-description = "Audit Rust dependencies and module boundaries: advisories, licenses, bans, sources (cargo-deny)"
+description = "Audit Rust dependencies: advisories, licenses, bans, sources (cargo-deny)"
 # Policy in deny.toml.
 run = "cargo-deny --locked check -D warnings"
 
@@ -87,6 +90,11 @@ run = [
   "cargo test --doc --workspace --all-features --locked",
 ]
 
+[tasks."check:arch"]
+description = "Check which crates may depend on which across modules (cargo-strata)"
+# Rules in strata.toml. --strict: a file that the parser cannot read is an error.
+run = "cargo strata check --strict"
+
 [tasks."check:shear"]
 description = "Find unused Rust dependencies and unlinked files (cargo-shear)"
 run = "cargo shear --deny-warnings --locked"
@@ -96,7 +104,7 @@ description = "Check every check tool runs the version that mise pins"
 run = '''
 set -eu
 fail=0
-for bin in agnix biome cargo-deny cargo-llvm-cov cargo-nextest cargo-shear kingfisher rumdl tombi typos zizmor; do
+for bin in agnix biome cargo-deny cargo-generate cargo-llvm-cov cargo-strata cargo-nextest cargo-shear kingfisher rumdl tombi typos zizmor; do
   path=$(command -v "$bin" || echo "not found")
   case "$path" in
     */mise/installs/*) ;;
@@ -165,6 +173,51 @@ biome check --write --files-ignore-unknown=true . || status=1
 exit "$status"
 '''
 
+# ---------------------------------------------------------------- new
+
+[tasks."new:module"]
+description = "Generate the crates of a new business module from templates/module (cargo-generate)"
+usage = '''
+arg "<name>" help="The business term, in lowercase kebab-case, such as order-book"
+flag "--no-io" help="The module does no I/O, so it gets no adapters crate"
+'''
+# It writes crates/<name>/, one folder per module. It checks before it writes
+# anything, so a failure leaves no half-made module. --no-workspace:
+# cargo-generate would rewrite the root Cargo.toml. cargo check adds the new
+# crates to Cargo.lock.
+run = '''
+set -eu
+name="$usage_name"
+# Outside the members glob, no check would see the new crates.
+if ! grep -q '"crates/\*/\*"' Cargo.toml; then
+  echo 'add "crates/*/*" to members in the root Cargo.toml first' >&2
+  exit 1
+fi
+# cargo-strata tells a contract crate by its -contract name, so a module
+# name must not look like one.
+case "$name" in
+  *-contract | *-adapters)
+    echo "a module name cannot end in -contract or -adapters" >&2
+    exit 1
+    ;;
+esac
+# A manifest search, not cargo: before the first module the members glob
+# matches nothing, so cargo cannot load the workspace yet.
+for package in "$name" "$name-contract" "$name-adapters"; do
+  if grep -rqsx --include=Cargo.toml "name = \"$package\"" apps crates; then
+    echo "the workspace already has a package named $package" >&2
+    exit 1
+  fi
+done
+adapters=true
+if [ "${usage_no_io:-false}" = true ]; then adapters=false; fi
+mkdir -p crates
+cargo generate --path templates/module --name "$usage_name" --destination crates \
+  --vcs none --silent --no-workspace --define adapters="$adapters"
+cargo check --workspace --quiet
+cargo pkgid --quiet "$name" >/dev/null
+'''
+
 # ---------------------------------------------------------------- mise
 
 [tasks."mise:update"]
@@ -202,7 +255,7 @@ harness() {
         typos.toml | _typos.toml | .typos.toml | .agnix.toml | zizmor.yml | \
         rustfmt.toml | .rustfmt.toml | clippy.toml | .clippy.toml | */clippy.toml | \
         Cargo.toml | .cargo/* | .config/* | \
-        rust-toolchain | rust-toolchain.toml | deny.toml)
+        rust-toolchain | rust-toolchain.toml | deny.toml | strata.toml | templates/*)
         echo "$f" ;;
     esac
   done
