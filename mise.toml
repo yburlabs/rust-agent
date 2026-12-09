@@ -6,6 +6,7 @@ cargo-deny = "0.22.3"
 cargo-nextest = "0.9.152"
 "github:Boshen/cargo-shear" = "1.14.1"
 "github:agent-sh/agnix" = "0.66.0"
+"github:cargo-generate/cargo-generate" = "0.26.1"
 "github:mongodb/kingfisher" = "2.22.0"
 "github:taiki-e/cargo-llvm-cov" = "0.9.4"
 rumdl = "0.4.1"
@@ -96,7 +97,7 @@ description = "Check every check tool runs the version that mise pins"
 run = '''
 set -eu
 fail=0
-for bin in agnix biome cargo-deny cargo-llvm-cov cargo-nextest cargo-shear kingfisher rumdl tombi typos zizmor; do
+for bin in agnix biome cargo-deny cargo-generate cargo-llvm-cov cargo-nextest cargo-shear kingfisher rumdl tombi typos zizmor; do
   path=$(command -v "$bin" || echo "not found")
   case "$path" in
     */mise/installs/*) ;;
@@ -165,6 +166,26 @@ biome check --write --files-ignore-unknown=true . || status=1
 exit "$status"
 '''
 
+# ---------------------------------------------------------------- new
+
+[tasks."new:module"]
+description = "Generate the crates of a new business module from templates/module (cargo-generate)"
+usage = '''
+arg "<name>" help="The business term, in lowercase kebab-case, such as order-book"
+flag "--no-io" help="The module does no I/O, so it gets no adapters crate"
+'''
+# --no-workspace: cargo-generate would rewrite the root Cargo.toml.
+# cargo check adds the new crates to Cargo.lock.
+run = '''
+set -eu
+adapters=true
+if [ "${usage_no_io:-false}" = true ]; then adapters=false; fi
+mkdir -p crates
+cargo generate --path templates/module --name "$usage_name" --destination crates \
+  --init --vcs none --silent --no-workspace --define adapters="$adapters"
+cargo check --workspace --quiet
+'''
+
 # ---------------------------------------------------------------- mise
 
 [tasks."mise:update"]
@@ -202,7 +223,7 @@ harness() {
         typos.toml | _typos.toml | .typos.toml | .agnix.toml | zizmor.yml | \
         rustfmt.toml | .rustfmt.toml | clippy.toml | .clippy.toml | */clippy.toml | \
         Cargo.toml | .cargo/* | .config/* | \
-        rust-toolchain | rust-toolchain.toml | deny.toml)
+        rust-toolchain | rust-toolchain.toml | deny.toml | templates/*)
         echo "$f" ;;
     esac
   done

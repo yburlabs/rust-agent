@@ -50,18 +50,19 @@ A contract crate and a `<module>` crate are pure: they have no I/O.
 
 ## Add a module
 
-1. If `members` in the root `Cargo.toml` has no `"crates/*"`, add it.
-2. Create the crates. In each `Cargo.toml`, take `version`, `edition`,
-   `rust-version` and `publish` from the workspace, and set
-   `[lints] workspace = true`.
-3. Copy `apps/app/clippy.toml` into the adapters crate.
-4. In `deny.toml`, add a `[bans] deny` entry for `<module>`. Its
-   `wrappers` are the module's adapters crate and each app that uses it.
-5. Add a `[bans] deny` entry for `<module>-adapters` with the apps as its
-   `wrappers`.
+Create a module only with the `new-module` skill. It runs the
+`templates/module` template and lists the `deny.toml` entries to add.
 
 `cargo-deny` fails if a crate in `wrappers` does not depend on the banned
 crate. Keep each `wrappers` list equal to the real dependents.
+
+## Generated and hand-written code
+
+- The template writes the crate skeletons: `Cargo.toml`, the crate docs in
+  `src/lib.rs` and the adapters `clippy.toml`.
+- You write the domain, the use cases, the contract types and traits, the
+  adapters and the tests.
+- If you change `apps/app/clippy.toml`, change its copy in the template too.
 
 ## External crates
 
@@ -84,6 +85,6 @@ crate. Keep each `wrappers` list equal to the real dependents.
 
 When you add a crate, check these rules yourself:
 
-- The crate is in the right place in the table above, by its name.
+- The template made the crate.
 - The `wrappers` lists in `deny.toml` match the dependencies.
 - An adapters crate or app has its own `clippy.toml`.
