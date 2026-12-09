@@ -23,10 +23,21 @@ confidence-threshold = 0.93
 # The list states the policy, so a license that no crate uses yet is fine.
 unused-allowed-license = "allow"
 
+# The product crates are never published, so they have no license.
+[licenses.private]
+ignore = true
+
 [bans]
-multiple-versions = "warn"
-# A `*` version lets any release in, so pin every dependency.
+# Two versions of one crate double its build time.
+multiple-versions = "deny"
+# A `*` version lets any release in, so pin every dependency. A path
+# dependency between unpublished workspace crates needs no version.
 wildcards = "deny"
+allow-wildcard-paths = true
+# The module boundary: a crate can depend on a module crate only if it is
+# in `wrappers`. Add the entries with each module, as
+# .claude/rules/architecture.md says.
+deny = []
 
 [sources]
 # Crates come only from crates.io: no other registry and no git source.

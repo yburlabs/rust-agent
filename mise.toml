@@ -3,15 +3,19 @@ min_version = "2026.12.5"
 [tools]
 biome = "2.6.10"
 cargo-deny = "0.22.3"
+cargo-nextest = "0.9.152"
+"github:Boshen/cargo-shear" = "1.14.1"
 "github:agent-sh/agnix" = "0.66.0"
 "github:mongodb/kingfisher" = "2.22.0"
+"github:taiki-e/cargo-llvm-cov" = "0.9.4"
 rumdl = "0.4.1"
 tombi = "1.11.4"
 typos = "1.53.0"
 zizmor = "1.33.1"
 # Keep rust last: PATH follows this order, and ~/.cargo/bin holds
 # cargo-installed tools that would hide the pins above.
-rust = "1.100.1"
+# llvm-tools: cargo-llvm-cov needs it for coverage.
+rust = { version = "1.100.1", components = "clippy,rustfmt,llvm-tools" }
 
 # ---------------------------------------------------------------- check
 # Every check fails on any finding, warnings included.
@@ -41,7 +45,8 @@ run = "biome check --error-on-warnings --files-ignore-unknown=true ."
 
 [tasks."check:typos"]
 description = "Check spelling (typos)"
-run = "typos --hidden --exclude bin/mise"
+# --hidden also reads .git, and its compressed objects look like typos.
+run = "typos --hidden --exclude .git --exclude bin/mise"
 
 [tasks."check:actions"]
 description = "Audit GitHub Actions workflows for security problems (zizmor)"
@@ -53,23 +58,45 @@ description = "Scan files and all git history for secrets (kingfisher)"
 run = "kingfisher scan . --no-validate --no-update-check --quiet"
 
 [tasks."check:deny"]
-description = "Audit Rust dependencies: advisories, licenses, bans, sources (cargo-deny)"
-# Policy in deny.toml. With no Cargo.toml there are no dependencies to audit.
-run = '''
-set -eu
-if [ ! -f Cargo.toml ]; then
-  echo "no Cargo.toml: no Rust dependencies to audit"
-  exit 0
-fi
-cargo-deny --locked check -D warnings
-'''
+description = "Audit Rust dependencies and module boundaries: advisories, licenses, bans, sources (cargo-deny)"
+# Policy in deny.toml.
+run = "cargo-deny --locked check -D warnings"
+
+# The lint levels live in Cargo.toml, not in RUSTFLAGS: a flag there changes
+# the build fingerprint and rebuilds every dependency.
+
+[tasks."check:fmt"]
+description = "Check Rust formatting (rustfmt)"
+run = "cargo fmt --all --check"
+
+[tasks."check:clippy"]
+description = "Lint Rust code (clippy and rustc lints)"
+run = "cargo clippy --workspace --all-targets --all-features --locked -- -D warnings"
+
+[tasks."check:doc"]
+description = "Check Rust docs and their links (rustdoc)"
+env = { RUSTDOCFLAGS = "-D warnings" }
+run = "cargo doc --workspace --no-deps --document-private-items --locked"
+
+[tasks."check:test"]
+description = "Run Rust tests with a line-coverage gate (cargo-nextest, cargo-llvm-cov), then doctests"
+# One instrumented run gives both the results and the coverage. main.rs only
+# calls the library, so it is not measured.
+run = [
+  "cargo llvm-cov nextest --workspace --all-features --locked --ignore-filename-regex 'apps/[^/]+/src/main\\.rs$' --fail-under-lines 80",
+  "cargo test --doc --workspace --all-features --locked",
+]
+
+[tasks."check:shear"]
+description = "Find unused Rust dependencies and unlinked files (cargo-shear)"
+run = "cargo shear --deny-warnings --locked"
 
 [tasks."check:tools"]
 description = "Check every check tool runs the version that mise pins"
 run = '''
 set -eu
 fail=0
-for bin in agnix biome cargo-deny kingfisher rumdl tombi typos zizmor; do
+for bin in agnix biome cargo-deny cargo-llvm-cov cargo-nextest cargo-shear kingfisher rumdl tombi typos zizmor; do
   path=$(command -v "$bin" || echo "not found")
   case "$path" in
     */mise/installs/*) ;;
@@ -126,8 +153,12 @@ description = "Apply every safe automatic fix"
 run = '''
 status=0
 agnix --fix-safe --target claude-code . || status=1
-typos --hidden --exclude bin/mise --write-changes || status=1
+typos --hidden --exclude .git --exclude bin/mise --write-changes || status=1
 zizmor --offline --fix=safe . || status=1
+# clippy --fix applies only the suggestions that clippy marks safe.
+cargo clippy --fix --allow-dirty --allow-staged --workspace --all-targets --all-features --locked || status=1
+cargo shear --fix || status=1
+cargo fmt --all || status=1
 rumdl fmt --no-cache . || status=1
 tombi format || status=1
 biome check --write --files-ignore-unknown=true . || status=1
@@ -169,7 +200,8 @@ harness() {
         mise.toml | mise.*.toml | .mise.toml | .mise/* | .tool-versions | \
         biome.json | biome.jsonc | tombi.toml | rumdl.toml | .rumdl.toml | \
         typos.toml | _typos.toml | .typos.toml | .agnix.toml | zizmor.yml | \
-        rustfmt.toml | .rustfmt.toml | clippy.toml | .clippy.toml | \
+        rustfmt.toml | .rustfmt.toml | clippy.toml | .clippy.toml | */clippy.toml | \
+        Cargo.toml | .cargo/* | .config/* | \
         rust-toolchain | rust-toolchain.toml | deny.toml)
         echo "$f" ;;
     esac

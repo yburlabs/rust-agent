@@ -5,6 +5,12 @@
 Run `./bin/mise install`. Toolchain work (install, update mise, add a tool)
 follows the `toolchain` skill.
 
+## Architecture
+
+The product is a Cargo workspace of business modules. Each module has a
+public contract crate. Before you add or change a crate, read
+`.claude/rules/architecture.md`.
+
 ## Done means checked
 
 - Work is done only when `mise run check` passes.
