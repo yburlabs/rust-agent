@@ -1,4 +1,4 @@
-# rust-agent
+# rust-bootstrap
 
 ## Setup
 

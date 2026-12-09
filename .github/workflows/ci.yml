@@ -28,7 +28,7 @@ jobs:
           path: |
             ~/.local/share/mise
             ~/.cache/mise
-            ~/.cache/rust-agent
+            ~/.cache/rust-bootstrap
             ~/.rustup
             ~/.cargo
           key: mise-${{ runner.os }}-${{ hashFiles('mise.toml', 'bin/mise') }}
