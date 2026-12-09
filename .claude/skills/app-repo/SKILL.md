@@ -52,3 +52,14 @@ the app's own changes and the new harness rule.
   update the app repos.
 - If a change is for one app only, make it in that app repo, such as an
   entry in `deny.toml` or `members` in `Cargo.toml`.
+
+## Apps that talk to each other
+
+- Keep each app in its own repo. Do not merge apps into one repo: the
+  user decided against a monorepo.
+- Do not share Rust crates between app repos.
+- Define the messages between apps as Protobuf schemas in one separate
+  schema repo. Check each schema change with `buf breaking`.
+- Generate the Rust message types from those schemas in each app repo.
+- When the first two apps need to talk, create the schema repo and choose
+  the bus for that task.
