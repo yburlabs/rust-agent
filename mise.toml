@@ -2,6 +2,8 @@ min_version = "2026.12.5"
 
 [tools]
 biome = "2.6.10"
+# No release binaries: mise builds it from crates.io with --locked.
+"cargo:cargo-strata" = "0.5.2"
 cargo-deny = "0.22.3"
 cargo-nextest = "0.9.152"
 "github:Boshen/cargo-shear" = "1.14.1"
@@ -88,6 +90,11 @@ run = [
   "cargo test --doc --workspace --all-features --locked",
 ]
 
+[tasks."check:arch"]
+description = "Check which crates may depend on which across modules (cargo-strata)"
+# Rules in strata.toml. --strict: a file that the parser cannot read is an error.
+run = "cargo strata check --strict"
+
 [tasks."check:shear"]
 description = "Find unused Rust dependencies and unlinked files (cargo-shear)"
 run = "cargo shear --deny-warnings --locked"
@@ -97,7 +104,7 @@ description = "Check every check tool runs the version that mise pins"
 run = '''
 set -eu
 fail=0
-for bin in agnix biome cargo-deny cargo-generate cargo-llvm-cov cargo-nextest cargo-shear kingfisher rumdl tombi typos zizmor; do
+for bin in agnix biome cargo-deny cargo-generate cargo-llvm-cov cargo-strata cargo-nextest cargo-shear kingfisher rumdl tombi typos zizmor; do
   path=$(command -v "$bin" || echo "not found")
   case "$path" in
     */mise/installs/*) ;;
@@ -174,15 +181,16 @@ usage = '''
 arg "<name>" help="The business term, in lowercase kebab-case, such as order-book"
 flag "--no-io" help="The module does no I/O, so it gets no adapters crate"
 '''
-# --no-workspace: cargo-generate would rewrite the root Cargo.toml.
-# cargo check adds the new crates to Cargo.lock.
+# It writes crates/<name>/, one folder per module. --no-workspace:
+# cargo-generate would rewrite the root Cargo.toml. cargo check adds the new
+# crates to Cargo.lock.
 run = '''
 set -eu
 adapters=true
 if [ "${usage_no_io:-false}" = true ]; then adapters=false; fi
 mkdir -p crates
 cargo generate --path templates/module --name "$usage_name" --destination crates \
-  --init --vcs none --silent --no-workspace --define adapters="$adapters"
+  --vcs none --silent --no-workspace --define adapters="$adapters"
 cargo check --workspace --quiet
 '''
 
@@ -223,7 +231,7 @@ harness() {
         typos.toml | _typos.toml | .typos.toml | .agnix.toml | zizmor.yml | \
         rustfmt.toml | .rustfmt.toml | clippy.toml | .clippy.toml | */clippy.toml | \
         Cargo.toml | .cargo/* | .config/* | \
-        rust-toolchain | rust-toolchain.toml | deny.toml | templates/*)
+        rust-toolchain | rust-toolchain.toml | deny.toml | strata.toml | templates/*)
         echo "$f" ;;
     esac
   done

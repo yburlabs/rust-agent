@@ -20,29 +20,30 @@ their `Cargo.toml`, `src/lib.rs` or `clippy.toml` by hand.
 
 1. Choose the name: the business term in lowercase kebab-case, such as
    `order-book`.
-2. If `members` in the root `Cargo.toml` has no `"crates/*"`, add it.
+2. If `members` in the root `Cargo.toml` has no `"crates/*/*"`, add it.
 3. If the module does I/O, run `mise run new:module <name>`.
 4. If the module does no I/O, run `mise run new:module <name> --no-io`.
-5. In `deny.toml`, add a `[bans] deny` entry for `<name>`, with the
-   dependents that the rule allows as its `wrappers`.
-6. If the module has an adapters crate, add a `[bans] deny` entry for
-   `<name>-adapters`, with the apps that use it as its `wrappers`.
-7. Run `mise run check`.
+5. If this is the first module with an adapters crate, set
+   `allow_unknown_names = false` in `strata.toml`.
+6. Run `mise run check`.
+
+The command writes `crates/<name>/` with the module crates inside.
 
 ## Add dependencies
 
 - Add a dependency when the code first uses it. The check fails on an
   unused dependency.
 - Add a workspace crate with
-  `cargo add --package <crate> --path crates/<dependency>`.
+  `cargo add --package <crate> --path crates/<module>/<dependency>`.
 - Add an external crate with `cargo add --package <crate> <dependency>`.
-- Keep each `wrappers` list in `deny.toml` equal to the real dependents.
+- If an external crate does I/O, add its `deny.toml` entry, as
+  `.claude/rules/architecture.md` says.
 
 ## What the checks prove
 
 - Cargo fails on a crate without `[lints] workspace = true`.
-- clippy fails on I/O in a pure crate, and on any lint in `Cargo.toml`.
-- `cargo-deny` fails if a crate that is not in `wrappers` uses a module
-  crate.
-- No check proves that the template made a crate. No check finds a missing
-  `deny.toml` entry. Follow the steps above.
+- clippy fails on I/O in a pure crate.
+- `cargo-strata` fails on a dependency that the module rules do not allow,
+  for every module, with no edit to `strata.toml`.
+- No check proves that the template made a crate, or that a crate name
+  starts with its module folder name. Use the command above.

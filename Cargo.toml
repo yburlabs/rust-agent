@@ -3,8 +3,8 @@
 
 [workspace]
 resolver = "3"
-# Cargo rejects a glob that matches no crate: add "crates/*" with the first
-# module crate.
+# Cargo rejects a glob that matches no crate: add "crates/*/*" with the
+# first module.
 members = ["apps/*"]
 
 [workspace.package]

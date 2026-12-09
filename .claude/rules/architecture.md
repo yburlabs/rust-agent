@@ -1,15 +1,17 @@
 # Module architecture
 
-The product is a Cargo workspace. Native tools check these rules: Cargo,
-rustc and clippy lints, and `cargo-deny`. If you change a rule, change its
-config and this file together.
+The product is a Cargo workspace. Native tools check most rules: Cargo,
+rustc and clippy lints, and `cargo-deny`. `cargo-strata` checks only which
+crates may depend on which (`strata.toml`). If you change a rule, change
+its config and this file together.
 
 ## Modules
 
 - A module is one business capability. Name it with the business term, in
   lowercase kebab-case, such as `order-book`.
-- Put every crate directly in `crates/`. Name the folder the same as the
-  crate.
+- A module is a folder, `crates/<module>/`, with its crates inside. Name
+  each crate folder the same as the crate, such as
+  `crates/order-book/order-book-contract`.
 - Put each app in `apps/<name>`. An app is a composition root: it builds
   the adapters, gives them to the use cases and runs them.
 
@@ -26,6 +28,9 @@ config and this file together.
 - Add another crate only if it needs a different set of dependencies.
 - Only an app can use an adapters crate.
 - Only the module's own adapters crate and the apps can use `<module>`.
+- No crate can use an app.
+- `cargo-strata` checks this table for every crate in `crates/` and
+  `apps/`, tests included. A new module needs no edit in `strata.toml`.
 
 ## Boundaries
 
@@ -51,10 +56,7 @@ A contract crate and a `<module>` crate are pure: they have no I/O.
 ## Add a module
 
 Create a module only with the `new-module` skill. It runs the
-`templates/module` template and lists the `deny.toml` entries to add.
-
-`cargo-deny` fails if a crate in `wrappers` does not depend on the banned
-crate. Keep each `wrappers` list equal to the real dependents.
+`templates/module` template.
 
 ## Generated and hand-written code
 
@@ -67,8 +69,9 @@ crate. Keep each `wrappers` list equal to the real dependents.
 ## External crates
 
 - If an external crate does I/O, such as `tokio` or `reqwest`, add a
-  `[bans] deny` entry for it. List the adapters crates and apps that use it
-  as its `wrappers`.
+  `[bans] deny` entry for it in `deny.toml`. List the adapters crates and
+  apps that use it as its `wrappers`. `cargo-deny` fails if a crate in
+  `wrappers` does not use it, so keep the list equal to the real users.
 - The `deny.toml` policy applies to every crate: licenses, advisories, one
   version of each crate, and crates.io as the only source.
 
@@ -86,5 +89,6 @@ crate. Keep each `wrappers` list equal to the real dependents.
 When you add a crate, check these rules yourself:
 
 - The template made the crate.
-- The `wrappers` lists in `deny.toml` match the dependencies.
+- The crate name starts with the name of its module folder.
 - An adapters crate or app has its own `clippy.toml`.
+- An external I/O crate has a `deny.toml` entry.
