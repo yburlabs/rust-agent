@@ -10,6 +10,14 @@
 ## Tools and docs
 
 - Install and run tools only with `mise`. Do not write install scripts.
+- Use ready-made, maintained tools and their configs. Do not write your
+  own check scripts, scaffolds or code generators.
+- A `mise` task can join tool commands with a few lines of shell. Keep the
+  logic of each check in the tool.
+- Before you decide that only your own code can close a gap, search
+  primary sources for a tool that closes it.
+- If no tool closes a gap, tell the user the gap, the options and the
+  effect of each. The user decides whether to accept the gap.
 - Choose the fastest and lightest tool. If one is written in Rust, choose
   it.
 - Do not add hooks: no Claude Code hooks and no git hooks.
