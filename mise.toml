@@ -98,7 +98,7 @@ if [ "$min" != "$pin" ]; then
   fail=1
 fi
 # The launcher for one version never changes, so download it once per pin.
-cache="${XDG_CACHE_HOME:-$HOME/.cache}/rust-agent/mise-launcher-$pin"
+cache="${XDG_CACHE_HOME:-$HOME/.cache}/rust-bootstrap/mise-launcher-$pin"
 generate() {
   mkdir -p "$(dirname "$cache")"
   # A unique temp file, so parallel runs never read a half-written cache.
