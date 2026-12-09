@@ -1,0 +1,5 @@
+# Copier settings: a new app repo is a copy of this repo, and
+# `mise run harness:update` merges later changes into it.
+# Rules: .claude/skills/app-repo/SKILL.md.
+
+_min_copier_version: "9.19.1"

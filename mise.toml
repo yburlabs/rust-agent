@@ -11,6 +11,10 @@ cargo-nextest = "0.9.152"
 "github:cargo-generate/cargo-generate" = "0.26.1"
 "github:mongodb/kingfisher" = "2.22.0"
 "github:taiki-e/cargo-llvm-cov" = "0.9.4"
+# The only maintained tool with a 3-way template update. mise installs it
+# with uv, so uv comes first.
+uv = "0.13.13"
+"pypi:copier" = "9.19.1"
 rumdl = "0.4.1"
 tombi = "1.11.4"
 typos = "1.53.0"
@@ -104,7 +108,7 @@ description = "Check every check tool runs the version that mise pins"
 run = '''
 set -eu
 fail=0
-for bin in agnix biome cargo-deny cargo-generate cargo-llvm-cov cargo-strata cargo-nextest cargo-shear kingfisher rumdl tombi typos zizmor; do
+for bin in agnix biome cargo-deny cargo-generate cargo-llvm-cov cargo-strata cargo-nextest cargo-shear copier kingfisher rumdl tombi typos uv zizmor; do
   path=$(command -v "$bin" || echo "not found")
   case "$path" in
     */mise/installs/*) ;;
@@ -218,6 +222,23 @@ cargo check --workspace --quiet
 cargo pkgid --quiet "$name" >/dev/null
 '''
 
+# ---------------------------------------------------------------- harness
+
+[tasks."harness:update"]
+description = "Merge the latest rust-bootstrap harness into this app repo (Copier)"
+# Only an app repo has .copier-answers.yml. It follows main of rust-bootstrap:
+# main is protected, so every commit there passed the checks. A file changed
+# on both sides gets inline conflict markers, and git diff --check finds them.
+run = '''
+set -eu
+if [ ! -f .copier-answers.yml ]; then
+  echo "harness:update runs only in an app repo made from rust-bootstrap" >&2
+  exit 1
+fi
+copier update --vcs-ref HEAD --defaults --conflict inline
+git diff --check
+'''
+
 # ---------------------------------------------------------------- mise
 
 [tasks."mise:update"]
@@ -255,7 +276,8 @@ harness() {
         typos.toml | _typos.toml | .typos.toml | .agnix.toml | zizmor.yml | \
         rustfmt.toml | .rustfmt.toml | clippy.toml | .clippy.toml | */clippy.toml | \
         Cargo.toml | .cargo/* | .config/* | \
-        rust-toolchain | rust-toolchain.toml | deny.toml | strata.toml | templates/*)
+        rust-toolchain | rust-toolchain.toml | deny.toml | strata.toml | templates/* | \
+        copier.yml | .copier-answers.yml | *.jinja)
         echo "$f" ;;
     esac
   done
