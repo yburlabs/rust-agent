@@ -14,8 +14,8 @@
 - Do not ask the user an engineering question.
 - A request for approval is a question. Ask for approval only for a business
   decision.
-- If a file is protected, change it with the `Edit` or `Write` tool. The
-  permission prompt is the approval, so do not also ask in chat.
+- The user approves harness changes on the pull request, so do not also
+  ask in chat.
 - Do not end a reply with an offer to do more work.
 - Before you decide, read current primary sources: official docs and release
   notes.

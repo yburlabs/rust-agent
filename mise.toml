@@ -4,16 +4,19 @@ min_version = "2026.12.5"
 biome = "2.6.10"
 "github:agent-sh/agnix" = "0.66.0"
 rumdl = "0.4.1"
-rust = "1.100.1"
 tombi = "1.11.4"
 typos = "1.53.0"
+zizmor = "1.33.1"
+# Keep rust last: PATH follows this order, and ~/.cargo/bin holds
+# cargo-installed tools that would hide the pins above.
+rust = "1.100.1"
 
 # ---------------------------------------------------------------- check
 # Every check fails on any finding, warnings included.
 
 [tasks.check]
 description = "Run every check"
-depends = ["check:md", "check:agents", "check:toml", "check:json", "check:typos", "check:mise"]
+depends = ["check:md", "check:agents", "check:toml", "check:json", "check:typos", "check:actions", "check:tools", "check:mise"]
 
 [tasks."check:md"]
 description = "Lint and format-check Markdown (rumdl)"
@@ -35,6 +38,28 @@ run = "biome check --error-on-warnings --files-ignore-unknown=true ."
 description = "Check spelling (typos)"
 run = "typos --hidden --exclude bin/mise"
 
+[tasks."check:actions"]
+description = "Audit GitHub Actions workflows for security problems (zizmor)"
+run = "zizmor --offline ."
+
+[tasks."check:tools"]
+description = "Check every check tool runs the version that mise pins"
+run = '''
+set -eu
+fail=0
+for bin in agnix biome rumdl tombi typos zizmor; do
+  path=$(command -v "$bin" || echo "not found")
+  case "$path" in
+    */mise/installs/*) ;;
+    *)
+      echo "$bin runs $path, not the mise pin → keep rust last in [tools]" >&2
+      fail=1
+      ;;
+  esac
+done
+exit "$fail"
+'''
+
 [tasks."check:mise"]
 description = "Check bin/mise is unedited and min_version matches its pin"
 run = '''
@@ -50,7 +75,7 @@ if [ "$min" != "$pin" ]; then
   echo "min_version ($min) != bin/mise pin ($pin) → run: mise run mise:update" >&2
   fail=1
 fi
-# macOS mktemp ignores TMPDIR without a template; the Claude sandbox allows writes only in TMPDIR.
+# macOS mktemp ignores TMPDIR without a template.
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/mise-check.XXXXXX")
 # Unset the overrides so bin/mise runs the pinned mise, not another version.
 env -u MISE_VERSION -u MISE_INSTALL_PATH ./bin/mise generate install-script --version "$pin" --write "$tmp/mise" >/dev/null
@@ -63,36 +88,21 @@ exit "$fail"
 '''
 
 # ---------------------------------------------------------------- fix
-# Safe fixes only. agnix and typos edit any file type, so they run first and
-# alone; the formatters run last, in parallel, on file types that do not overlap.
+# Safe fixes only, one tool at a time, so no two tools write one file at once.
+# The formatters run last, after the tools that change text.
 
 [tasks.fix]
 description = "Apply every safe automatic fix"
-depends = ["fix:md", "fix:toml", "fix:json"]
-
-[tasks."fix:agents"]
-description = "Apply safe fixes to CLAUDE.md and .claude/ (agnix)"
-run = "agnix --fix-safe --target claude-code ."
-
-[tasks."fix:typos"]
-description = "Fix unambiguous typos (typos)"
-depends = ["fix:agents"]
-run = "typos --hidden --exclude bin/mise --write-changes"
-
-[tasks."fix:md"]
-description = "Format Markdown and apply safe fixes (rumdl)"
-depends = ["fix:typos"]
-run = "rumdl fmt --no-cache ."
-
-[tasks."fix:toml"]
-description = "Format TOML (tombi)"
-depends = ["fix:typos"]
-run = "tombi format"
-
-[tasks."fix:json"]
-description = "Format JSON and apply safe fixes (biome)"
-depends = ["fix:typos"]
-run = "biome check --write --files-ignore-unknown=true ."
+run = '''
+status=0
+agnix --fix-safe --target claude-code . || status=1
+typos --hidden --exclude bin/mise --write-changes || status=1
+zizmor --offline --fix=safe . || status=1
+rumdl fmt --no-cache . || status=1
+tombi format || status=1
+biome check --write --files-ignore-unknown=true . || status=1
+exit "$status"
+'''
 
 # ---------------------------------------------------------------- mise
 
@@ -112,4 +122,46 @@ mise generate install-script --write
 pin=$(sed -n 's/.*mise_version="${MISE_VERSION:-\([^}]*\)}".*/\1/p' bin/mise)
 mise config set --file mise.toml min_version "$pin"
 echo "pinned mise $pin; commit bin/mise and mise.toml"
+'''
+
+# ---------------------------------------------------------------- ci
+
+[tasks."ci:harness"]
+description = "Fail a pull request that changes the harness without the harness-approved label"
+run = '''
+set -eu
+: "${BASE_SHA:?}" "${HEAD_SHA:?}" "${APPROVED:?}" "${PR_NUMBER:?}"
+# The harness: files that steer Claude or decide what the checks enforce.
+harness() {
+  git diff --name-only "$@" | while IFS= read -r f; do
+    case "$f" in
+      CLAUDE.md | */CLAUDE.md | CLAUDE.local.md | .claude/* | .github/* | bin/* | .gitignore | \
+        mise.toml | mise.*.toml | .mise.toml | .mise/* | .tool-versions | \
+        biome.json | biome.jsonc | tombi.toml | rumdl.toml | .rumdl.toml | \
+        typos.toml | _typos.toml | .typos.toml | .agnix.toml | zizmor.yml | \
+        rustfmt.toml | .rustfmt.toml | clippy.toml | .clippy.toml | \
+        rust-toolchain | rust-toolchain.toml | deny.toml)
+        echo "$f" ;;
+    esac
+  done
+}
+changed=$(harness "$BASE_SHA...$HEAD_SHA")
+if [ -z "$changed" ]; then
+  echo "No harness changes."
+  exit 0
+fi
+echo "Harness changes:"
+echo "$changed" | sed 's/^/  /'
+# An approval covers only the commits the user saw. A push that changes the harness again drops it.
+if [ "$APPROVED" = true ] && [ -n "${BEFORE_SHA:-}" ]; then
+  if ! git cat-file -e "$BEFORE_SHA^{commit}" 2>/dev/null || [ -n "$(harness "$BEFORE_SHA" "$HEAD_SHA")" ]; then
+    gh pr edit "$PR_NUMBER" --remove-label harness-approved
+    APPROVED=false
+  fi
+fi
+if [ "$APPROVED" != true ]; then
+  echo "::error::This pull request changes the harness. The user approves it with the harness-approved label."
+  exit 1
+fi
+echo "The user approved the harness changes."
 '''

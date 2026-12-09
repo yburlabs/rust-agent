@@ -8,8 +8,7 @@ description: Install, update or change this project's toolchain with mise. Use w
 mise is the only installer. `bin/mise` is a generated launcher pinned to one
 mise version. `min_version` in `mise.toml` must equal that pin.
 
-The sandbox blocks shell writes to `mise.toml` and `bin/mise`. Change
-`mise.toml` only with the `Edit` tool.
+Change `mise.toml` only with the `Edit` tool.
 
 ## Install
 
@@ -18,11 +17,8 @@ tool in `mise.toml`. Never write a custom install script.
 
 ## Update mise
 
-`mise run mise:update` writes `bin/mise` and the global mise, so it cannot run
-in the sandbox.
-
-1. Tell the user to run `! mise run mise:update`. Commands with the `!` prefix
-   run outside the sandbox.
+1. Run `mise run mise:update`. It updates the global mise, generates `bin/mise`
+   for that version and sets `min_version` to it.
 2. Run `mise run check`.
 3. Commit `bin/mise` and `mise.toml` together.
 
@@ -40,5 +36,4 @@ Never edit `bin/mise` by hand. Never run `./bin/mise self-update`.
 ## check:mise fails
 
 - If the message is `min_version != bin/mise pin` or `bin/mise differs`, the
-  two values drifted or someone edited `bin/mise`. Tell the user to run
-  `! mise run mise:update`.
+  two values drifted or someone edited `bin/mise`. Run `mise run mise:update`.
