@@ -1,4 +1,4 @@
-# The crates of one business module, generated flat into crates/.
+# The crates of one business module, generated into crates/<name>/.
 # Run it with `mise run new:module`. Rules: .claude/skills/new-module/SKILL.md.
 
 [template]
@@ -10,4 +10,4 @@ prompt = "Does the module do I/O?"
 default = true
 
 [conditional."adapters == false"]
-ignore = ["{{project-name}}-adapters"]
+ignore = ["adapters"]

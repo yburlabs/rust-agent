@@ -13,8 +13,9 @@ their `Cargo.toml`, `src/lib.rs` or `clippy.toml` by hand.
 - Use it for a new business capability that has its own data and rules.
 - Do not use it to add code to a module that exists. Add files to that
   module's crates.
-- Do not add a crate to a module that exists. Ask the user first, because
-  a module has a fixed set of crates.
+- If a module that exists starts to do I/O, give it an adapters crate:
+  copy `templates/module/adapters` to `crates/<module>/adapters` and
+  replace `{{project-name}}` with the module name.
 
 ## Create the module
 
@@ -27,14 +28,17 @@ their `Cargo.toml`, `src/lib.rs` or `clippy.toml` by hand.
    `allow_unknown_names = false` in `strata.toml`.
 6. Run `mise run check`.
 
-The command writes `crates/<name>/` with the module crates inside.
+The command writes `crates/<name>/contract`, `crates/<name>/core` and
+`crates/<name>/adapters`. It fails before it writes anything if `members`
+has no `"crates/*/*"` or if a package with one of the names exists.
 
 ## Add dependencies
 
 - Add a dependency when the code first uses it. The check fails on an
   unused dependency.
 - Add a workspace crate with
-  `cargo add --package <crate> --path crates/<module>/<dependency>`.
+  `cargo add --package <crate> --path crates/<module>/<kind>`, such as
+  `cargo add --package billing --path crates/order-book/contract`.
 - Add an external crate with `cargo add --package <crate> <dependency>`.
 - If an external crate does I/O, add its `deny.toml` entry, as
   `.claude/rules/architecture.md` says.
@@ -45,5 +49,7 @@ The command writes `crates/<name>/` with the module crates inside.
 - clippy fails on I/O in a pure crate.
 - `cargo-strata` fails on a dependency that the module rules do not allow,
   for every module, with no edit to `strata.toml`.
-- No check proves that the template made a crate, or that a crate name
-  starts with its module folder name. Use the command above.
+- `cargo-strata` fails on a crate outside the `contract`, `core` and
+  `adapters` folders.
+- No check proves that the template made a crate. The checks prove that
+  the crate follows the rules.

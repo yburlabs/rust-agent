@@ -1,4 +1,4 @@
-# The root clippy.toml without the disallowed lists: an app does I/O.
+# The root clippy.toml without the disallowed lists: an adapters crate or app does I/O.
 # Clippy reads only the nearest clippy.toml. Change all copies together.
 
 avoid-breaking-exported-api = false

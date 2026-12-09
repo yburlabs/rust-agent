@@ -12,24 +12,22 @@ layer_dev = true
 allow_unknown_names = true
 
 # ---------------------------------------------------------------- kinds
-# `may_depend_on` is the exact list of kinds a crate may use.
+# The folder sets the kind, not the crate name, so a business name such as
+# smart-contract cannot change it. `may_depend_on` is the exact allowed list.
 
 [[layer]]
 name = "contract"
-crates = ["*-contract"]
-dir = "crates/*"
+dir = "crates/*/contract"
 may_depend_on = ["contract"]
 
 [[layer]]
 name = "core"
-dir = "crates"
-exclude = ["*-contract", "*-adapters"]
+dir = "crates/*/core"
 may_depend_on = ["contract"]
 
 [[layer]]
 name = "adapters"
-crates = ["*-adapters"]
-dir = "crates/*"
+dir = "crates/*/adapters"
 may_depend_on = ["core", "contract"]
 
 # No kind lists "app", so no crate can depend on an app.
@@ -40,7 +38,8 @@ may_depend_on = ["contract", "core", "adapters"]
 
 # ---------------------------------------------------------------- modules
 # `{module}` allows an edge only inside one module folder, so another module
-# is reachable only through its contract.
+# is reachable only through its contract. `exclude` takes only names: a core
+# crate named *-contract falls in no group, and require_group rejects it.
 
 [[group]]
 name = "module"
@@ -50,7 +49,7 @@ may_depend_on = ["module", "contract"]
 
 [[group]]
 name = "contract"
-crates = ["*-contract"]
+dir = "crates/*/contract"
 may_depend_on = ["contract"]
 
 [[group]]

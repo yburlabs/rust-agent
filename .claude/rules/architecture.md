@@ -9,23 +9,25 @@ its config and this file together.
 
 - A module is one business capability. Name it with the business term, in
   lowercase kebab-case, such as `order-book`.
-- A module is a folder, `crates/<module>/`, with its crates inside. Name
-  each crate folder the same as the crate, such as
-  `crates/order-book/order-book-contract`.
+- A module is a folder, `crates/<module>/`. Each crate folder in it names
+  the crate kind: `contract`, `core` or `adapters`, such as
+  `crates/order-book/contract` for the crate `order-book-contract`.
+- The folder, not the crate name, sets the kind. `cargo-strata` rejects a
+  crate in any other folder.
 - Put each app in `apps/<name>`. An app is a composition root: it builds
   the adapters, gives them to the use cases and runs them.
 
 ## Crates of a module
 
-| Crate | What it holds | It can use |
-| --- | --- | --- |
-| `<module>-contract` | Data types and traits that other modules use | Other contracts |
-| `<module>` | Domain and use cases, with no I/O | Its own contract, other contracts |
-| `<module>-adapters` | Trait implementations, with all I/O | Its own module and contract, other contracts |
+| Folder | Crate | What it holds | It can use |
+| --- | --- | --- | --- |
+| `contract` | `<module>-contract` | Data types and traits that other modules use | Other contracts |
+| `core` | `<module>` | Domain and use cases, with no I/O | Its own contract, other contracts |
+| `adapters` | `<module>-adapters` | Trait implementations, with all I/O | Its own module and contract, other contracts |
 
 - Give every module a contract crate and a `<module>` crate.
 - If a module has I/O, add an adapters crate.
-- Add another crate only if it needs a different set of dependencies.
+- A module has only these 3 crates.
 - Only an app can use an adapters crate.
 - Only the module's own adapters crate and the apps can use `<module>`.
 - No crate can use an app.

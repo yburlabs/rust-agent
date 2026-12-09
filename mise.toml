@@ -61,7 +61,7 @@ description = "Scan files and all git history for secrets (kingfisher)"
 run = "kingfisher scan . --no-validate --no-update-check --quiet"
 
 [tasks."check:deny"]
-description = "Audit Rust dependencies and module boundaries: advisories, licenses, bans, sources (cargo-deny)"
+description = "Audit Rust dependencies: advisories, licenses, bans, sources (cargo-deny)"
 # Policy in deny.toml.
 run = "cargo-deny --locked check -D warnings"
 
@@ -181,17 +181,41 @@ usage = '''
 arg "<name>" help="The business term, in lowercase kebab-case, such as order-book"
 flag "--no-io" help="The module does no I/O, so it gets no adapters crate"
 '''
-# It writes crates/<name>/, one folder per module. --no-workspace:
+# It writes crates/<name>/, one folder per module. It checks before it writes
+# anything, so a failure leaves no half-made module. --no-workspace:
 # cargo-generate would rewrite the root Cargo.toml. cargo check adds the new
 # crates to Cargo.lock.
 run = '''
 set -eu
+name="$usage_name"
+# Outside the members glob, no check would see the new crates.
+if ! grep -q '"crates/\*/\*"' Cargo.toml; then
+  echo 'add "crates/*/*" to members in the root Cargo.toml first' >&2
+  exit 1
+fi
+# cargo-strata tells a contract crate by its -contract name, so a module
+# name must not look like one.
+case "$name" in
+  *-contract | *-adapters)
+    echo "a module name cannot end in -contract or -adapters" >&2
+    exit 1
+    ;;
+esac
+# A manifest search, not cargo: before the first module the members glob
+# matches nothing, so cargo cannot load the workspace yet.
+for package in "$name" "$name-contract" "$name-adapters"; do
+  if grep -rqsx --include=Cargo.toml "name = \"$package\"" apps crates; then
+    echo "the workspace already has a package named $package" >&2
+    exit 1
+  fi
+done
 adapters=true
 if [ "${usage_no_io:-false}" = true ]; then adapters=false; fi
 mkdir -p crates
 cargo generate --path templates/module --name "$usage_name" --destination crates \
   --vcs none --silent --no-workspace --define adapters="$adapters"
 cargo check --workspace --quiet
+cargo pkgid --quiet "$name" >/dev/null
 '''
 
 # ---------------------------------------------------------------- mise
