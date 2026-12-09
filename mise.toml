@@ -11,12 +11,17 @@ zizmor = "1.33.1"
 # cargo-installed tools that would hide the pins above.
 rust = "1.100.1"
 
+# One line for each task that passes, full output only for a task that fails.
+[settings.task]
+output = "summary"
+
 # ---------------------------------------------------------------- check
 # Every check fails on any finding, warnings included.
 
 [tasks.check]
 description = "Run every check"
-depends = ["check:md", "check:agents", "check:toml", "check:json", "check:typos", "check:actions", "check:tools", "check:mise"]
+# One failing check must not cancel the others, so one run shows every failure.
+run = "./bin/mise run --continue-on-error 'check:*'"
 
 [tasks."check:md"]
 description = "Lint and format-check Markdown (rumdl)"
@@ -75,15 +80,18 @@ if [ "$min" != "$pin" ]; then
   echo "min_version ($min) != bin/mise pin ($pin) → run: mise run mise:update" >&2
   fail=1
 fi
-# macOS mktemp ignores TMPDIR without a template.
-tmp=$(mktemp -d "${TMPDIR:-/tmp}/mise-check.XXXXXX")
-# Unset the overrides so bin/mise runs the pinned mise, not another version.
-env -u MISE_VERSION -u MISE_INSTALL_PATH ./bin/mise generate install-script --version "$pin" --write "$tmp/mise" >/dev/null
-if ! cmp -s "$tmp/mise" bin/mise; then
+# The launcher for one version never changes, so download it once per pin.
+cache="${XDG_CACHE_HOME:-$HOME/.cache}/rust-agent/mise-launcher-$pin"
+if [ ! -f "$cache" ]; then
+  mkdir -p "$(dirname "$cache")"
+  # Unset the overrides so bin/mise runs the pinned mise, not another version.
+  env -u MISE_VERSION -u MISE_INSTALL_PATH ./bin/mise generate install-script --version "$pin" --write "$cache.part" >/dev/null
+  mv "$cache.part" "$cache"
+fi
+if ! cmp -s "$cache" bin/mise; then
   echo "bin/mise differs from the generated launcher for $pin (hand edit?) → run: mise run mise:update" >&2
   fail=1
 fi
-rm -rf "$tmp"
 exit "$fail"
 '''
 
@@ -145,23 +153,46 @@ harness() {
     esac
   done
 }
+# Print the result. In CI, also show it in the run summary and in one pull
+# request comment that each run updates.
+report() {
+  body=$(printf '### Harness check\n\n%s\n' "$1")
+  if [ -n "$changed" ]; then
+    body=$(printf '%s\n\nChanged harness files:\n\n%s\n' "$body" "$(echo "$changed" | sed 's/.*/- `&`/')")
+  fi
+  echo "$body"
+  if [ "${GITHUB_ACTIONS:-}" = true ]; then
+    echo "$body" >> "$GITHUB_STEP_SUMMARY"
+    if [ -n "$changed" ]; then
+      gh pr comment "$PR_NUMBER" --edit-last --create-if-none --body "$body" >/dev/null || echo "Could not write the pull request comment." >&2
+    else
+      gh pr comment "$PR_NUMBER" --edit-last --body "$body" >/dev/null 2>&1 || true
+    fi
+  fi
+}
 changed=$(harness "$BASE_SHA...$HEAD_SHA")
 if [ -z "$changed" ]; then
-  echo "No harness changes."
+  report "✅ This pull request does not change the harness."
   exit 0
 fi
-echo "Harness changes:"
-echo "$changed" | sed 's/^/  /'
 # An approval covers only the commits the user saw. A push that changes the harness again drops it.
+dropped=false
 if [ "$APPROVED" = true ] && [ -n "${BEFORE_SHA:-}" ]; then
   if ! git cat-file -e "$BEFORE_SHA^{commit}" 2>/dev/null || [ -n "$(harness "$BEFORE_SHA" "$HEAD_SHA")" ]; then
     gh pr edit "$PR_NUMBER" --remove-label harness-approved
     APPROVED=false
+    dropped=true
   fi
 fi
-if [ "$APPROVED" != true ]; then
-  echo "::error::This pull request changes the harness. The user approves it with the harness-approved label."
-  exit 1
+if [ "$APPROVED" = true ]; then
+  report "✅ The user approved the harness changes with the \`harness-approved\` label."
+  exit 0
 fi
-echo "The user approved the harness changes."
+if [ "$dropped" = true ]; then
+  report "❌ A new push changed the harness again, so this check removed the approval. To approve the new changes, add the \`harness-approved\` label again."
+else
+  report "❌ This pull request changes the harness. To approve it, add the \`harness-approved\` label."
+fi
+echo "::error::The harness changes need the harness-approved label."
+exit 1
 '''
